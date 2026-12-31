@@ -1,0 +1,816 @@
+@part Regarder et réparer | Du fichier sale au tableau fiable.
+# depart | Le départ | Le travail commence avant l'algorithme
+lead: On te donne un fichier et une question : « combien vaut cette voiture ? » La plupart des débutants courent vers l'algorithme. C'est le fichier qui décide du résultat.
+but: Voir ce que chaque nettoyage rapporte, et connaître tout le chemin.
+prep: Python de base. Savoir ce qu'est une moyenne.
+@sim hero
+Passe d'une étape à l'autre et regarde la courbe. **L'algorithme n'a jamais changé.** Seules les données ont changé.
+## La preuve, sur le fil rouge
+Le fichier contient 6 000 annonces de voitures inventées, avec les fautes qu'on trouve dans la vraie vie. Comme nous l'avons fabriqué, nous connaissons la vérité. Voici l'erreur moyenne sur le prix, après chaque étape :
+@table Données d'entraînement | Lignes utiles | Modèle simple | Modèle puissant
+Brutes | 1 708 | 31,4 % | 35,7 %
+Types et unités corrigés | 4 750 | 20,4 % | 21,3 %
+Doublons enlevés | 4 423 | 20,0 % | 21,6 %
+Valeurs impossibles traitées | 4 373 | **7,9 %** | **8,1 %**
+La vérité, sans une faute | 4 450 | 7,7 % | 7,9 %
+@end
+Deux leçons. Un modèle puissant sur des données sales fait **pire** qu'un modèle simple sur des données propres. Et après nettoyage, on touche presque la limite : ce qui reste est le hasard des prix.
+## Le chemin
+@flow Question::à quoi servira la réponse | Regarder::avant de toucher | Nettoyer::types, doublons, trous | Séparer::mettre l'examen de côté | Préparer::encoder, échelle | Entraîner::du simple au puissant | Évaluer::une seule fois | Servir::et surveiller
+On revient souvent en arrière : un modèle qui se trompe toujours sur les mêmes lignes montre une faute de nettoyage oubliée.
+## Quatre questions avant de commencer
+- **Qui** utilisera la prédiction, et pour décider quoi ?
+- **Combien coûte** une erreur, dans chaque sens ?
+- Que sait-on **au moment de prédire** ? Une colonne connue seulement après ne vaut rien.
+- Que donnerait une **méthode bête**, comme le prix médian de la marque ? C'est le score à battre.
+## Le fichier de travail
+@code fabrique.py
+Garde toujours le fichier d'origine **intact**. Tout nettoyage passe par un programme que l'on peut relancer. Une correction faite à la main dans un tableur ne se vérifie pas et ne se refait pas.
+? Pourquoi ne pas simplement prendre un modèle plus puissant ? | Il apprend aussi mieux les fautes. Ici, sur les données brutes, il fait 35,7 % d'erreur contre 31,4 % pour le modèle simple.
+? On veut prédire si un client partira. Le fichier contient « date de résiliation ». On la garde ? | Non. Elle n'est connue qu'une fois le client parti. Le score serait parfait et le modèle inutile.
+# explorer | Explorer | Dix minutes à regarder
+lead: Avant de corriger, on regarde. Chaque ligne affichée ici annonce un problème des leçons suivantes.
+but: Faire le portrait d'un fichier et repérer ses fautes.
+prep: Le départ.
+@code 01_explorer.py
+## Lire ce portrait comme un détective
+- `prix`, `km` et `date` sont du **texte**. Le calcul est impossible, et chaque ligne a peut-être son écriture.
+- **34 villes** écrites pour 6 vraies : majuscules, accents, surnoms.
+- 21 % de kilométrages absents. Au hasard, ou pas ? La question change tout.
+- Une voiture de **2091**, une puissance de **0**.
+- `boite` n'a que 5,9 % de trous, mais `carburant` n'en déclare aucun. En réalité, il contient des « ? ». **Un trou peut se cacher derrière un mot** : « ? », « N/A », « inconnu », 0, -1, 999999.
+## Les graphiques qui parlent
+@table Graphique | Ce qu'il montre
+Histogramme d'une colonne | Une bosse double, une valeur répétée, une queue très longue
+Nuage de deux colonnes | Des couples impossibles
+Boîtes par catégorie | Un groupe saisi dans une autre unité
+Valeurs manquantes par ligne et par colonne | Une panne à une date précise
+Moyenne par jour | Un changement de capteur ou de règle
+@end
+## Le carnet
+Note chaque surprise avec trois mots : **quoi, combien, quoi faire**. Ce carnet deviendra le journal de nettoyage du projet 1. Demande à la personne qui a saisi les données : elle explique en une minute ce que tu chercherais une journée.
+> Regarde les **lignes**, pas seulement les résumés. Vingt lignes tirées au hasard, lues lentement, révèlent plus que la moyenne.
+? La moyenne d'une colonne d'âges est 41, normale. Tout va bien ? | Rien ne le prouve. Des 0 et des 120 peuvent se compenser. Il faut l'histogramme.
+? 3 % des températures valent exactement -127. | C'est le code d'erreur de certains capteurs, pas une température. À traiter comme un trou.
+# types | Types et unités | Rendre à chaque colonne sa nature
+lead: « 85 000 DH », « 85.000 dhs », « 8,50 M » : le même prix, écrit par trois personnes. L'ordinateur y voit trois textes.
+but: Convertir sans perte, et prouver que la conversion est juste.
+prep: Explorer.
+@code nettoyage.py
+Chaque fonction est **courte** et ne fait qu'une chose. On peut l'essayer seule, sur cinq exemples, avant de la lancer sur six mille lignes.
+@code 02_types.py
+## Trois règles
+- **Ce qui est illisible devient manquant**, jamais zéro. « À débattre » n'est pas un prix nul.
+- **L'unité se lit, elle ne se devine pas.** 75 000 miles valent 120 000 km. Si l'unité n'est écrite nulle part, demande.
+- **La date impose son format.** « 03/04 » est le 3 avril au Maroc, le 4 mars aux États-Unis. Par défaut, pandas a choisi le 4 mars, sans prévenir.
+## Les pièges de la conversion
+@table Tu lis | Le piège
+1.234 | Mille deux cent trente-quatre, ou un virgule deux ?
+007 | Un code postal ou un matricule : garde-le en **texte**
+12/2026 | Sans jour, une date devient souvent le 1er du mois
+1e5 | Une référence de pièce transformée en 100 000 par un tableur
+Vrai, oui, 1, O | Quatre écritures d'un même booléen
+@end
+## Les catégories
+On ramène chaque mot à une forme simple (sans accent, sans espace, en minuscules), puis un **dictionnaire** écrit à la main dit où il va. Le programme range l'inconnu dans « inconnue », et tu regardes ce qui y tombe. Un mot nouveau ne doit jamais passer en silence.
+? Pourquoi vérifier « 100 % des dates exactes » alors que le programme n'a pas planté ? | Une date mal lue ne plante pas. Le 3 avril devenu 4 mars est une date tout à fait valide.
+? Un capteur envoie la température en °F depuis le 12 mars. Que montre le graphique ? | Une marche brutale ce jour-là. On convertit les lignes d'après la date, et on l'écrit dans le journal.
+# doublons | Les doublons | La même voiture, deux fois
+lead: Une annonce publiée deux fois compte double dans l'apprentissage. Pire : une copie peut tomber dans l'examen.
+but: Trouver les trois sortes de doublons, dans le bon ordre.
+prep: Types et unités.
+@code 03_doublons.py
+Regarde les deux lignes du milieu. **Avant** de normaliser, on trouve 14 annonces republiées. **Après**, on en trouve 180. « CASA » et « Casablanca » cachaient la ressemblance. L'ordre compte : d'abord les types, ensuite les doublons.
+## Trois sortes
+- **Copie exacte** : `drop_duplicates()`. Sans danger, si chaque ligne a un identifiant.
+- **Même objet, autre identifiant** : on compare une **clé**, les colonnes qui ensemble désignent une seule voiture.
+- **Presque pareil** : une lettre de différence. On mesure la ressemblance entre textes, puis **un humain tranche** au-dessus d'un seuil. « Kech » et « Marrakech » n'ont que 0,62 : un surnom, seul le dictionnaire le connaît.
+## Le doublon innocent
+Deux relevés identiques d'un capteur, à une minute d'écart, ne sont pas une erreur : la température n'a pas bougé. Les supprimer déformerait la réalité. Demande-toi toujours : **deux événements, ou un seul écrit deux fois ?**
+## Pourquoi c'est grave pour l'examen
+Si une copie est dans l'apprentissage et l'autre dans l'examen, le modèle a déjà vu la réponse. Le score monte, et ne veut plus rien dire. Ici les doublons changent peu l'erreur, car notre examen a été fabriqué propre. Dans la vraie vie, ils la font paraître **meilleure**.
+? Deux clients s'appellent Mohamed Alaoui, nés le même jour. Doublon ? | Pas forcément. Le nom et la date ne suffisent pas pour former une clé. Il faut une troisième colonne.
+? Laquelle des deux copies garder ? | La plus complète, ou la plus récente. La règle s'écrit dans le programme, elle n'est pas laissée à l'ordre du fichier.
+# manquants | Les valeurs manquantes | Remplir un trou, c'est inventer
+lead: Une case vide a une histoire. Le vendeur a oublié, ou il a préféré ne rien dire ? La réponse décide de la méthode.
+but: Reconnaître les trois sortes d'absence et choisir un remplissage.
+prep: Les doublons.
+@sim trous
+Remplis avec la moyenne : une ligne horizontale de croix, là où personne n'a jamais roulé. Passe à la droite, puis ajoute du hasard, et compare la **dispersion** à la vraie.
+## Pourquoi est-ce vide ?
+@table Sorte d'absence | Exemple | Conséquence
+Au pur hasard (MCAR) | Un capteur perd un message sur cent | On peut effacer les lignes, on perd juste de la quantité
+Liée à une colonne connue (MAR) | Les **vieilles** voitures cachent leur kilométrage | Remplir en utilisant cette colonne
+Liée à la valeur elle-même (MNAR) | Ceux qui ont **beaucoup roulé** cachent | Aucun calcul ne le répare. Garder le fait qu'elle est absente
+@end
+@code 04_manquants.py
+Le kilométrage moyen connu est 99 104, la vérité 107 643. Effacer les lignes vides, ou mettre la moyenne, fait croire que les voitures ont **moins roulé** qu'en vrai. Les méthodes qui utilisent l'âge retrouvent 107 400.
+Regarde aussi l'écart-type. La moyenne l'écrase de 69 666 à 57 516 : elle fabrique des voitures toutes pareilles.
+## Que choisir ?
+- **Pour prédire** : la médiane, plus une colonne « était manquant ». Simple, robuste, et le modèle apprend que l'absence parle. C'est ce que fait notre pipeline.
+- **Le boosting** (HistGradientBoosting, XGBoost, LightGBM, CatBoost) accepte les trous tels quels.
+- **Pour expliquer ou décrire** : l'imputation itérative, répétée plusieurs fois avec du hasard, puis une moyenne des résultats. On l'appelle imputation multiple.
+- **Pour une série de mesures** : la dernière valeur connue, pas plus de quelques pas. Jamais l'interpolation avec demain si tu dois prédire aujourd'hui.
+- **La cible manque** : on efface la ligne. On n'invente pas la réponse.
+- Une colonne vide à 80 % : essaie-la, remplacée par « présent ou absent ».
+> Le remplissage s'apprend **sur les données d'apprentissage seulement**, puis s'applique à l'examen. Sinon l'examen influence les révisions.
+? Un questionnaire : les hauts revenus répondent moins à « revenu ». Quelle sorte ? | Liée à la valeur elle-même. La moyenne des réponses est trop basse, et aucun remplissage ne le corrige seul.
+? Pourquoi ajouter une colonne « était manquant » ? | L'absence est une information. Ici, une voiture sans kilométrage est plus souvent vieille.
+# aberrants | Les valeurs aberrantes | Erreur ou rareté ?
+lead: Une voiture à 950 000 DH au milieu de citadines à 85 000 : une faute de frappe, ou une voiture de collection ? La machine signale, l'humain juge.
+but: Repérer l'anormal sans se faire piéger, et décider quoi en faire.
+prep: Les valeurs manquantes.
+@sim aberrants
+Règle « combien de fois » sur 3. L'intrus répété devient la norme : la règle des trois écarts-types le rate toujours. **La médiane, elle, tient.**
+## Trois règles pour une colonne
+= z = \frac{x-\bar{x}}{s} \qquad z_{robuste} = \frac{x-\text{médiane}}{1{,}4826\times MAD}
+La première est la plus connue et la plus fragile : l'intrus gonfle lui-même l'écart-type $s$ qui sert à le juger. Avec 10 valeurs, une note ne peut **jamais** dépasser 2,85. Le seuil de 3 ne sonnera donc jamais.
+La MAD est la médiane des écarts à la médiane. Elle ignore l'intrus.
+@code 05_aberrants.py
+## L'anormal à plusieurs
+La seconde partie est la plus utile. Une voiture de 15 ans : normal. Un prix de 200 000 : normal. **Les deux ensemble : impossible.** Regarder chaque colonne séparément trouve 0 % de ces cas.
+@table Méthode | Idée | À savoir
+Isolation Forest | On coupe au hasard : un point isolé se retrouve seul en peu de coupes | Rapide, beaucoup de colonnes
+Facteur local (LOF) | Sa densité, comparée à celle de ses voisins | Trouve l'anormal local, sensible au nombre de voisins
+Écart à un modèle | On prédit, puis on regarde les plus grosses erreurs | Le meilleur ici : 100 %, car on **connaît** la relation
+@end
+Le savoir du métier a battu les deux algorithmes généraux. C'est fréquent.
+## Que faire de l'intrus ?
+- **Impossible** (année 2091, puissance 0) : la valeur devient manquante, la ligne reste.
+- **Faute reconnaissable** (un zéro de trop) : on corrige, on note.
+- **Rare mais vraie** : on la **garde**. Dans la fraude, la panne ou la maladie, c'est elle qu'on cherche.
+- **Trop influente** : on change de méthode plutôt que de donnée. Logarithme, perte de Huber, arbres.
+> Ne supprime jamais une ligne parce qu'elle « gêne le modèle ». Écris la règle avant de voir le score.
+? Avec 10 valeurs, pourquoi la note maximale est-elle 2,85 ? | L'écart-type grandit avec l'intrus. La limite est $(n-1)/\sqrt{n}$, soit $9/\sqrt{10} = 2{,}85$.
+? Un cœur à 30 battements par minute. Erreur ? | Pas forcément : un sportif endormi. On demande l'âge, l'heure, et on ne supprime rien sans savoir.
+# etiquettes | Les étiquettes fausses | Et si la réponse est fausse ?
+lead: On vérifie toujours les colonnes. On oublie de vérifier la réponse. Pourtant, quelqu'un a étiqueté ces données, un vendredi soir.
+but: Mesurer le dégât des mauvaises réponses et les retrouver.
+prep: Les valeurs aberrantes.
+@code 06_etiquettes.py
+Deux surprises. La forêt résiste bien : avec 20 % de réponses fausses, elle garde 98,1 %. Les erreurs au hasard se compensent dans le vote. Et surtout, le modèle **dénonce lui-même les erreurs** : relire 200 images sur 1 257 suffit pour trouver les 150 fausses.
+## La recette
+@flow Prédire chaque ligne::par un modèle qui ne l'a pas vue | Lire la confiance::en la réponse écrite | Trier::la moins crédible d'abord | Relire::à la main | Recommencer::une fois
+Le premier point est essentiel. Un modèle à qui on demande une ligne qu'il a apprise répète l'erreur. On utilise donc la **validation croisée** : `cross_val_predict`.
+## Quand les erreurs ne sont pas au hasard
+Notre bruit était aléatoire. Si une personne confond **toujours** deux classes, le modèle apprend la confusion, et rien ne la dénonce. Remèdes :
+- une **consigne écrite** avec des exemples limites ;
+- deux personnes sur un même échantillon, et la mesure de leur accord (kappa de Cohen) ;
+- un droit de répondre « je ne sais pas ».
+Si deux experts ne sont d'accord qu'à 85 %, un modèle à 95 % est suspect : il a appris les habitudes d'un seul.
+## Peu d'étiquettes ?
+- **Apprentissage actif** : le modèle demande les cas où il hésite le plus. On étiquette peu, mais bien.
+- **Auto-apprentissage** : il étiquette ce dont il est très sûr, puis réapprend. À surveiller : il confirme aussi ses erreurs.
+? Pourquoi ne pas corriger automatiquement les étiquettes jugées fausses ? | Le modèle signale aussi des cas rares mais justes. Les corriger effacerait ce qu'il sait le moins bien faire.
+? Faut-il corriger aussi l'examen ? | Oui, en priorité, et à la main. Un examen faux note mal tous les modèles.
+@part Préparer | Séparer, traduire, équilibrer.
+# separer | Séparer | Cacher l'examen, pour de vrai
+lead: Voici du bruit pur, sans aucune information. Un programme y trouve 85 % de bonnes réponses. Trouve l'erreur : elle est dans des publications sérieuses.
+but: Séparer les données et reconnaître les trois fuites.
+prep: Les étiquettes fausses.
+@code 07_separer.py
+## Fuite 1 : préparer avant de séparer
+On a choisi les 20 meilleures colonnes en regardant **toutes** les réponses, y compris celles de l'examen. Parmi 5 000 colonnes de hasard, 20 collent forcément par chance. Règle : **tout ce qui s'apprend** (moyenne, choix de colonnes, encodage) s'apprend dans la partie d'apprentissage.
+## Fuite 2 : la même personne des deux côtés
+Le modèle à 100 % n'a pas appris la maladie. Il a reconnu les gens. Dès que des lignes vont ensemble (patient, machine, vidéo, client), le groupe entier va d'un seul côté : `GroupKFold`.
+## Fuite 3 : connaître demain
+Mélanger les jours, c'est prédire mardi en connaissant lundi et mercredi. Avec le temps, on apprend sur le **passé** et on note sur le **futur**.
+@table Tes données | Le découpage
+Lignes indépendantes | `KFold`, mélangé
+Classes rares | `StratifiedKFold` : même proportion partout
+Plusieurs lignes par personne ou machine | `GroupKFold`
+Le temps passe | `TimeSeriesSplit`, ou une date de coupure
+Personnes **et** temps | Coupure par date, et des personnes jamais vues
+@end
+## Trois paquets
+@flow Apprentissage::les révisions | Validation::choisir et régler | Examen::ouvert une seule fois
+Chaque fois que tu choisis d'après un score, tu l'uses un peu. À force d'essais, la validation devient optimiste. L'examen final, lui, n'a servi à aucun choix.
+> **Le test du trop beau.** Un score étonnant ? Cherche la colonne la plus importante et demande : « la connaît-on vraiment au moment de prédire ? »
+? On remplit les trous avec la médiane de tout le fichier, puis on sépare. Fuite ? | Oui, petite ici, mais c'en est une. La médiane a vu l'examen. Un pipeline l'évite sans y penser.
+? Des radios de trois hôpitaux, dont un reçoit surtout les malades. | Le modèle peut apprendre le style des images de cet hôpital. On teste sur un hôpital jamais vu.
+# encoder | Encoder les mots | Des mots vers des nombres
+lead: Un modèle additionne et multiplie. « Casablanca » n'est pas un nombre, et l'appeler 3 serait un mensonge.
+but: Choisir un encodage selon le nombre de catégories et le modèle.
+prep: Séparer.
+@code 08_encoder.py
+## Quatre façons
+@table Encodage | Quand | Le piège
+Une colonne par mot (one-hot) | Moins de 50 catégories environ | 400 quartiers donnent 400 colonnes
+Un numéro **dans l'ordre** | Petit, moyen, grand | N'invente pas un ordre qui n'existe pas
+Moyenne de la réponse, **croisée** | Beaucoup de catégories | Sans croisement, il voit la réponse
+Vecteurs appris (embeddings) | Textes, millions de produits | Demande beaucoup de données
+@end
+Le numéro arbitraire donne 0,00 au modèle linéaire : il cherche une droite à travers des quartiers rangés au hasard. Le boosting s'en sort à moitié, à force de couper.
+## Le piège de la moyenne
+Coder chaque quartier par le prix moyen de ses maisons semble malin. Mais si un quartier n'a que deux maisons, sa moyenne **contient la réponse**. Sur du pur hasard, elle « explique » 12 %. `TargetEncoder` calcule la moyenne sur les autres paquets, et la rapproche de la moyenne générale quand le quartier est petit.
+## L'heure, le jour, l'angle
+23 h et 1 h sont voisines, mais 23 et 1 sont loin. On enroule la mesure sur un cercle :
+= x_1 = \sin\left(\frac{2\pi h}{24}\right) \qquad x_2 = \cos\left(\frac{2\pi h}{24}\right)
+Le score passe de 0,02 à 0,93, avec le même modèle. Même chose pour le mois, le jour de la semaine et le cap d'un robot.
+## Le texte
+Compter les mots (`CountVectorizer`), ou les pondérer par leur rareté (TF-IDF), suffit souvent pour classer des messages. Pour le sens, on utilise un modèle de langage déjà entraîné, qui transforme une phrase en vecteur.
+? Arrive une ville jamais vue. Que se passe-t-il ? | Avec `handle_unknown="ignore"`, toutes ses colonnes valent 0 et le modèle répond quand même. Sans cette option, le programme plante un matin, en service.
+? « Lundi = 1 … dimanche = 7 » pour une régression linéaire ? | Mauvais : il croirait que dimanche vaut sept fois lundi. Une colonne par jour, ou sinus et cosinus.
+# echelle | L'échelle | Mettre tout le monde au même niveau
+lead: Une mesure va de 0,1 à 0,7, une autre de 278 à 1 680. Pour qui calcule des distances, la première n'existe pas.
+but: Savoir quels modèles exigent la mise à l'échelle, et laquelle choisir.
+prep: Encoder les mots.
+@code 09_echelle.py
+## Qui en a besoin ?
+- **Ceux qui mesurent des distances** : voisins, SVM, K-Means, ACP.
+- **Ceux qui descendent une pente** : réseaux de neurones, régression pénalisée. Le réseau passe de 33 % à 98 %.
+- **Pas les arbres** : ils demandent « plus grand que 5 ? ». Changer d'unité change le seuil, pas la réponse. Regarde : 90,9 % avant, 90,9 % après.
+## Laquelle ?
+= x' = \frac{x-\mu}{\sigma} \quad\text{(standardiser)} \qquad x' = \frac{x-\min}{\max-\min}\quad\text{(ramener à 0-1)}
+@table Méthode | Pour
+Standardiser | Le choix par défaut
+Ramener à 0-1 | Pixels, valeurs aux bornes connues
+Robuste (médiane, quartiles) | Des valeurs extrêmes
+Logarithme, Yeo-Johnson | Une queue très longue : prix, revenus, durées
+@end
+Avec **une seule** valeur à 4 000, ramener à 0-1 écrase les 200 autres entre 0 et 0,02. Le logarithme, lui, remet tout le monde en vue.
+## La cible aussi
+Pour les prix, on apprend le **logarithme** du prix. Se tromper de 10 % compte alors autant sur une voiture à 40 000 que sur une à 400 000. On repasse par l'exponentielle à la fin.
+? Faut-il standardiser les colonnes 0/1 du one-hot ? | Facultatif. On les laisse souvent telles quelles, elles sont déjà petites.
+? On standardise l'examen avec sa propre moyenne. Erreur ? | Oui. On utilise la moyenne **de l'apprentissage**. En service, une seule ligne arrive : elle n'a pas de moyenne.
+# variables | Créer et trier des colonnes | La bonne colonne bat le bon algorithme
+lead: Longueur et largeur prédisent mal le temps de ménage. Leur produit, la surface, le prédit presque parfaitement. Personne d'autre que toi ne peut avoir cette idée.
+but: Fabriquer des colonnes utiles et enlever les inutiles.
+prep: L'échelle.
+@code 10_variables.py
+La droite avec **surface** (0,995) bat la forêt sans surface (0,982). La forêt devait deviner la multiplication à coups de marches d'escalier.
+## Des idées qui marchent souvent
+@table Matière première | Colonnes à essayer
+Deux dates | Durée, ancienneté, jour de la semaine, férié
+Deux quantités | Rapport, produit, différence : km **par an**, prix au m²
+Une série de mesures | Moyenne sur 7 jours, pente, écart au passé, agitation
+Un lieu | Distance au centre, à la gare la plus proche
+Un historique | Nombre d'événements, temps depuis le dernier
+Un texte | Longueur, présence d'un mot
+@end
+## Enlever
+Quarante colonnes de bruit font tomber les voisins de 0,99 à 0,53. Le bruit coûte cher à ceux qui mesurent des distances. Trois façons de trier :
+- **Filtrer** : un score par colonne, comme l'information mutuelle. Rapide, mais aveugle aux combinaisons.
+- **Le modèle choisit** : le Lasso a mis exactement 40 coefficients à zéro, et gardé les 3 bons.
+- **Essayer** : retirer une colonne, réapprendre, garder si rien ne baisse (`RFECV`). Lent, fiable.
+Deux colonnes presque identiques ne nuisent pas à la prédiction, mais rendent l'explication fausse : l'importance se partage entre elles.
+> Choisir des colonnes, c'est **apprendre**. Donc à l'intérieur de la validation croisée, jamais avant. La leçon « Séparer » a montré ce que coûte l'inverse.
+? Pour prédire la consommation d'un robot, tu as masse et pente. Quelle colonne créer ? | Leur produit : la force à vaincre est proportionnelle à $m\sin(\theta)$.
+? L'information mutuelle de la colonne « week-end » est faible. L'enlever ? | Pas sur ce seul indice. Elle peut n'être utile qu'avec une autre. On essaie avec et sans.
+# desequilibre | Les classes rares | Deux pannes sur cent
+lead: « Jamais de panne » a raison 97,8 fois sur cent. Et ne sert à rien.
+but: Travailler avec une classe rare, et choisir le seuil par le coût.
+prep: Créer et trier des colonnes.
+@sim seuil
+Mets le coût d'une panne à 1, puis à 100, et regarde le meilleur seuil descendre. **Le seuil est une décision, pas un réglage technique.**
+@code 11_desequilibre.py
+## Ce que dit ce tableau
+- L'exactitude récompense la paresse. On la remplace par le **rappel**, la **précision** et surtout le **coût**.
+- Pondérer, copier, inventer (SMOTE), jeter : à peu près le même coût, entre 3 424 et 3 590.
+- Ne rien faire d'autre que **baisser le seuil** donne 3 463. Et garde des probabilités honnêtes.
+Le rééchantillonnage ne crée pas d'information : il déplace le seuil. Autant le déplacer soi-même.
+## Le seuil se calcule
+Une visite inutile coûte $c_{FP}$, une panne ratée $c_{FN}$. On alerte dès que la probabilité dépasse :
+= s = \frac{c_{FP}}{c_{FP}+c_{FN}} = \frac{1}{1+50} = 0{,}02
+La formule suppose des probabilités justes. Sinon, on cherche le seuil sur la validation, comme ici : les deux tombent d'accord.
+## Quand il n'y a presque aucun cas
+Avec cinq pannes en tout, aucun classifieur n'est sérieux. On apprend plutôt **le normal**, et on signale ce qui s'en écarte : Isolation Forest, SVM à une classe, erreur de reconstruction. Et on organise la récolte de vrais cas.
+> Si tu copies ou inventes des lignes, fais-le **après** la séparation, seulement dans l'apprentissage. Sinon des copies d'un même cas se retrouvent dans l'examen.
+? AUC de 0,99 avec 0,1 % de fraudes. Excellent ? | Pas forcément. L'aire ROC est flatteuse quand la classe est rare. Regarde la précision : sur cent alertes, combien sont de vraies fraudes ?
+? Une alerte inutile coûte 200 DH, un incendie raté 2 000 000. Seuil ? | $200/2\,000\,200$, soit 0,0001. On alerte presque au moindre doute, et on cherche plutôt à rendre l'alerte moins chère.
+# pipeline | Le pipeline | Tout attacher ensemble
+lead: Dix étapes, dans le bon ordre, avec les bons chiffres, à l'apprentissage puis en service. À la main, on se trompe. Attache-les.
+but: Écrire un pipeline complet, sans fuite et prêt à servir.
+prep: Les classes rares.
+@code jeu.py
+Un `Pipeline` retient ce qu'il a appris à chaque étape : médianes, moyennes, liste des villes. À l'examen, il **applique** sans réapprendre. `ColumnTransformer` envoie les nombres d'un côté et les mots de l'autre.
+@code 12_pipeline.py
+La dernière ligne est la plus importante pour un vrai service. Il manque la puissance, la ville n'a jamais été vue, et le pipeline répond quand même. **Un modèle seul planterait.**
+## Ce qu'on met dedans, ce qu'on laisse dehors
+@table Dedans : ça s'apprend | Dehors : ça ne regarde qu'une ligne
+Médiane de remplissage | Lire « 85 000 DH »
+Moyenne et écart-type | Convertir des miles
+Liste des catégories | Calculer un âge
+Choix de colonnes, ACP | Rejeter une année 2091
+Rééchantillonnage | Supprimer les doublons, avant la séparation
+@end
+Pour le rééchantillonnage, on prend le pipeline d'`imblearn` : il ne l'applique qu'à l'apprentissage.
+## Le squelette à garder
+@snippet squelette.py
+modele = make_pipeline(
+    ColumnTransformer([
+        ("nombres", make_pipeline(SimpleImputer(strategy="median", add_indicator=True),
+                                  StandardScaler()), colonnes_nombres),
+        ("mots", OneHotEncoder(handle_unknown="ignore"), colonnes_mots)]),
+    LogisticRegression())
+scores = cross_val_score(modele, X, y, cv=5)     # chaque étape réapprise dans chaque paquet
+@end
+? Pourquoi supprimer les doublons avant de séparer, alors que « rien ne se fait avant » ? | Cela n'apprend rien des réponses. Et si on attendait, une copie serait déjà passée de l'autre côté.
+? `fit_transform` sur l'examen : que se passe-t-il ? | Le pipeline réapprend ses médianes sur l'examen : fuite. Sur l'examen, on n'appelle que `transform` ou `predict`.
+@part Les algorithmes | Tous les grands, à la main puis au tournoi.
+# choisir | Choisir un algorithme | La carte des algorithmes
+lead: Il existe des centaines d'algorithmes, et une dizaine d'idées. Connais les idées : les noms suivront.
+but: Situer chaque famille et savoir laquelle essayer d'abord.
+prep: Le pipeline.
+@sim frontiere
+Garde « Croissants » et passe d'un algorithme à l'autre. Puis monte la souplesse au maximum avec beaucoup de bruit : l'écart entre « appris » et « nouveaux » s'ouvre.
+## Trois familles
+- **Avec réponses** (supervisé) : prédire un nombre, c'est la régression ; une catégorie, la classification.
+- **Sans réponses** (non supervisé) : trouver des groupes, résumer, signaler l'étrange.
+- **Par essais** (renforcement) : apprendre une suite d'actions par les récompenses.
+@table Idée | Algorithmes | Force | Faiblesse
+Une somme pondérée | Linéaire, logistique, Ridge, Lasso | Rapide, lisible | Ne plie pas
+Les ressemblances | Plus proches voisins | Aucun apprentissage | Lent à répondre, perdu avec trop de colonnes
+Les probabilités | Bayes naïf, analyse discriminante | Très peu de données | Hypothèses fortes
+La marge | SVM | Petits jeux, formes courbes | Lent au-delà de 20 000 lignes environ
+Les questions | Arbre | Se lit à voix haute | Instable
+La foule | Forêt, arbres extrêmes | Presque rien à régler | Lourd
+La correction | Boosting | Le meilleur sur des tableaux | Des réglages
+Les couches | Réseaux de neurones | Images, sons, textes | Données, calcul, patience
+Le doute | Processus gaussien | Dit ce qu'il ignore | Quelques milliers de lignes
+@end
+## Dans quel ordre essayer ?
+@flow Méthode bête::médiane, classe majoritaire | Linéaire::avec un bon pipeline | Forêt::presque sans réglage | Boosting::réglé avec soin | Empilement::si le dernier point compte
+Arrête-toi dès que c'est **assez bon pour la décision**. Un modèle simple se répare un dimanche soir.
+## Biais et variance
+Trop raide, le modèle rate la forme : il se trompe partout, c'est le **biais**. Trop souple, il change du tout au tout avec les données : c'est la **variance**. Tous les réglages des leçons suivantes déplacent ce curseur.
+> Aucun algorithme ne gagne partout. Le projet 2 le prouve : cinq jeux de données, quatre vainqueurs différents.
+? 300 patients, 20 mesures, il faut expliquer chaque décision au médecin. | Régression logistique, ou un petit arbre. Pas un réseau.
+? 2 millions de ventes, 60 colonnes mêlées. | Boosting par histogrammes, LightGBM par exemple.
+# lineaires | Les modèles linéaires | Une somme pondérée, bien tenue
+lead: Le plus ancien, le plus rapide, et souvent dans les trois premiers. À condition de le discipliner.
+but: Choisir une pénalité, une perte, et lire les coefficients.
+prep: Choisir un algorithme.
+= \hat{y} = b + w_1x_1 + w_2x_2 + \dots \qquad J = \frac{1}{n}\sum (y-\hat{y})^2 + \lambda\,P(w)
+Le premier terme mesure l'erreur. Le second **punit les gros coefficients** : avec beaucoup de colonnes et peu de lignes, ils s'emballent pour coller au bruit.
+@code 13_lineaires.py
+## Lire le résultat
+@table Pénalité | Ce qu'elle fait | Dans l'essai
+Aucune | Colle au bruit | 3,03, pour un minimum possible de 2,00
+Ridge : $\sum w^2$ | Rétrécit tout, partage entre colonnes jumelles | 1,35 et 1,33 : elle partage
+Lasso : $\sum|w|$ | Met des coefficients **à zéro** | 31 zéros sur 40, mais il a gardé la **copie** plutôt que l'originale
+ElasticNet | Les deux | 28 zéros, et le partage
+@end
+La vérité était 3 pour la première colonne et 0 pour sa copie. Aucun modèle ne la retrouve : deux colonnes jumelles sont **indiscernables**. La prédiction reste bonne, l'interprétation non.
+## Changer de perte
+- **Huber** : au-delà d'une limite, l'erreur compte sans être mise au carré. Quelques capteurs en panne avaient renversé la pente à -2,20 ; Huber retrouve 1,82, pour une vraie pente de 2.
+- **Poisson** : pour compter des événements. La droite annonçait -1,1 appel.
+- **Quantile** : pour viser non la moyenne, mais « neuf fois sur dix en dessous ».
+## La logistique
+= p = \frac{1}{1+e^{-(b+w\cdot x)}}
+Chaque coefficient se lit : ici, une année de plus **multiplie les chances** de panne par $e^{w} = 1{,}37$. Peu de modèles offrent une phrase aussi claire.
+## Plier une droite
+Ajoute $x^2$, $x_1x_2$, un logarithme ou des morceaux (splines) : le modèle reste linéaire **dans ses coefficients**, et la courbe plie.
+? Le Lasso rejette une colonne. Est-elle inutile ? | Pas sûr. Elle peut avoir une jumelle qu'il a gardée à sa place.
+? Faut-il standardiser avant Ridge ? | Oui. La pénalité compare des coefficients : sans échelle commune, elle punit surtout ceux des petites unités.
+? Pourquoi un coefficient de Lasso tombe-t-il à zéro exactement, et pas celui de Ridge ? | La pente de $|w|$ reste constante près de zéro : elle pousse jusqu'au bout. Celle de $w^2$ s'éteint en approchant.
+# voisins | Voisins et Bayes | Les deux plus simples
+lead: L'un n'apprend rien et compare. L'autre fait une hypothèse fausse et réussit quand même.
+but: Régler les voisins, comprendre Bayes et l'analyse discriminante.
+prep: Les modèles linéaires.
+@code 14_voisins_bayes.py
+## Les plus proches voisins
+Pour une nouvelle ligne, on cherche les $k$ plus semblables, et on vote. $k=1$ suit chaque caprice, $k=300$ ne voit plus rien. On choisit $k$ en validation croisée. Voter en pondérant par la proximité aide souvent.
+**La malédiction des dimensions.** Avec 2 colonnes, le plus proche est cinquante fois plus près que le plus loin. Avec 1 000 colonnes de hasard, le rapport est de 0,90 : tout le monde est à la même distance, et « voisin » ne veut plus rien dire. Les chiffres manuscrits marchent parce que leurs 64 pixels sont liés : en réalité, une dizaine de dimensions suffisent.
+## Bayes naïf
+= P(c\mid x) \propto P(c)\prod_j P(x_j\mid c)
+Il suppose les colonnes **indépendantes** entre elles. C'est faux presque toujours : deux pixels voisins se ressemblent. Il classe pourtant bien, car il suffit que la bonne classe arrive en tête. Ses **probabilités**, elles, sont trop sûres d'elles. La leçon « Dire son doute » le corrige.
+Pour les textes courts, il est redoutable : six messages lui ont suffi.
+@table Variante | Colonnes
+Gaussien | Mesures continues
+Multinomial | Nombres de mots
+Bernoulli | Présence ou absence
+@end
+## L'analyse discriminante
+Chaque classe est un nuage en forme d'ellipse. Même ellipse pour toutes : frontière droite (LDA). Une ellipse chacune : frontière courbe (QDA). LDA sert aussi à **réduire** les colonnes en gardant ce qui sépare les classes.
+? Un million de lignes, réponse exigée en 5 ms. Les voisins ? | Trop lents en force brute. On utilise un index approché (HNSW, FAISS), ou un autre modèle.
+? Un mot jamais vu dans les messages indésirables donne $P = 0$ et annule tout. Remède ? | Ajouter 1 à chaque compte : le lissage de Laplace.
+# svm | Les SVM | La marge, puis le noyau
+lead: Parmi toutes les frontières possibles, prends celle qui laisse la rue la plus large. Seuls les points du trottoir comptent.
+but: Régler C et gamma, et savoir quand s'arrêter.
+prep: Voisins et Bayes.
+= \min_{w,b}\ \tfrac12\|w\|^2 + C\sum_i \max\left(0,\ 1-y_i(w\cdot x_i+b)\right)
+Le premier terme élargit la rue. Le second punit ceux qui mordent dessus. $C$ choisit entre les deux.
+## L'astuce du noyau
+Une droite ne sépare pas des croissants. On pourrait ajouter des colonnes ($x^2$, $xy$…) jusqu'à ce qu'une droite suffise. Le noyau fait le calcul **sans jamais créer ces colonnes** : il lui suffit d'une ressemblance entre deux points.
+= K(a,b) = e^{-\gamma\|a-b\|^2}
+@code 15_svm.py
+## Lire la grille
+- **gamma** : la portée de chaque point. Petit : presque une droite. Grand : une île autour de chaque point.
+- **C** : la sévérité. Petit : tolérant. Grand : il veut classer tout le monde.
+- Les bonnes valeurs dessinent une **diagonale** : plus gamma est petit, plus C doit être grand. On cherche donc par puissances de dix, les deux ensemble.
+## Son prix
+De 1 000 à 8 000 lignes, le temps est multiplié par une quarantaine. Au-delà de quelques dizaines de milliers, on prend `LinearSVC`, une approximation du noyau (`Nystroem`), ou un boosting.
+**En régression** (SVR), la rue devient un tube : les erreurs plus petites que $\varepsilon$ ne comptent pas.
+? Tu as oublié de standardiser. Que voit le noyau ? | Seulement la colonne aux plus grands nombres. Le vin tombait à 68 %.
+? 400 points, 91 vecteurs de support. Que se passe-t-il si on enlève un des 309 autres ? | Rien. La frontière ne dépend que des 91.
+# arbres | Les arbres | Une suite de questions
+lead: Le seul modèle que tu peux lire à voix haute à quelqu'un qui n'a jamais programmé.
+but: Écrire un arbre, le lire et le tailler.
+prep: Les SVM.
+@code 16_arbres.py
+L'arbre essaie toutes les questions possibles et garde celle qui rend les deux paquets les plus purs. Une trentaine de lignes suffisent, et notre version fait jeu égal avec scikit-learn.
+## Le tableau qui compte
+Sans limite, l'arbre atteint 100 % sur ce qu'il a appris, et 90,6 % à l'examen. Il a posé des questions jusqu'à isoler chaque patiente. Trois freins :
+- `max_depth` : le nombre de questions à la suite ;
+- `min_samples_leaf` : une feuille doit garder assez d'exemples ;
+- `ccp_alpha` : on laisse pousser, puis on **taille** les branches qui rapportent peu.
+## Régression
+Même algorithme, mais la feuille répond la **moyenne**, et on coupe pour réduire la variance. La prédiction est un escalier : un arbre **n'extrapole jamais**. Si aucune voiture apprise ne dépasse 400 000 DH, il ne prédira jamais 500 000.
+## Son vrai défaut
+Vingt tirages voisins donnent 4 premières questions différentes. Un petit changement de données change toute l'histoire. Ne conclus jamais « le périmètre est LA cause » en lisant un seul arbre.
+? Pourquoi couper une feuille où les deux côtés répondent « maligne », comme dans le texte affiché ? | La coupe rend les paquets plus purs, donc change la probabilité, même si la classe majoritaire reste la même.
+? L'arbre choisit la meilleure question **maintenant**. Est-ce le meilleur arbre ? | Pas toujours. Trouver le meilleur arbre possible est un problème très difficile ; on accepte ce raccourci.
+# forets | Les forêts | La foule bat l'expert
+lead: Un arbre fait 85,5 % sur les chiffres. Deux cents arbres, chacun plus mauvais que lui, font 97,6 %.
+but: Comprendre pourquoi la moyenne marche, et régler une forêt.
+prep: Les arbres.
+@code 17_forets.py
+## Le secret : se tromper différemment
+Pour $B$ arbres de variance $\sigma^2$ dont les erreurs se ressemblent à hauteur de $\rho$ :
+= \text{Var} = \rho\,\sigma^2 + \frac{1-\rho}{B}\,\sigma^2
+Ajouter des arbres efface le second terme, jamais le premier. Il faut donc baisser $\rho$, la **ressemblance**. On y parvient par deux hasards : chaque arbre voit un tirage de lignes, et chaque question ne considère que quelques colonnes.
+Regarde les deux dernières lignes. Avec 8 colonnes au hasard, chaque arbre est **moins bon** (73,3 % contre 79,6 %), la forêt est **meilleure** (97,2 % contre 95,7 %).
+## L'examen gratuit
+Chaque arbre laisse de côté environ 37 % des lignes. Elles servent de validation : c'est l'erreur hors du sac, `oob_score=True`.
+## Régler
+@table Réglage | Conseil
+`n_estimators` | Assez, puis stop. Plus ne fait pas surapprendre, seulement attendre
+`max_features` | Racine du nombre de colonnes en classification ; essaie un tiers en régression
+`min_samples_leaf` | 1 à 20. Le frein le plus utile sur des données bruitées
+@end
+**Arbres extrêmes** : même les seuils sont tirés au hasard. Plus rapide, et ici un peu meilleur.
+? Pourquoi 37 % ? | Tirer $n$ lignes avec remise en rate chacune avec une probabilité $(1-1/n)^n$, soit environ $e^{-1} = 0{,}37$.
+? Dix mille arbres au lieu de cinq cents ? | Le score ne bouge plus. La mémoire et le temps de réponse sont multipliés par vingt.
+# boosting | Le boosting | Chacun corrige le précédent
+lead: La forêt fait voter des arbres indépendants. Le boosting les met à la suite : chacun apprend ce que les autres ont raté.
+but: Écrire un boosting, connaître les trois champions, éviter le surapprentissage.
+prep: Les forêts.
+@sim boosting
+Pas 0,3 : augmente les arbres et regarde la courbe se poser. Puis pas 1, profondeur 6, 200 arbres : elle passe par tous les points, et l'erreur nouvelle remonte.
+@code 18_boosting.py
+Tout tient dans une ligne : `fit(X, y-p)`. L'arbre suivant apprend le **reste**. Pour une autre perte que le carré, on remplace ce reste par la pente de la perte : d'où le nom de gradient boosting.
+## Les deux sorties de route
+Avec un pas de 1 et des arbres profonds, l'erreur apprise tombe à 0,01 pendant que celle d'examen remonte à 2,33. Au dixième arbre, elle était de 2,00. Deux protections :
+- **un petit pas** (0,03 à 0,1) et plus d'arbres ;
+- **l'arrêt anticipé** : on s'arrête quand la validation ne progresse plus depuis 50 arbres.
+## Les champions
+@table Outil | Sa particularité
+XGBoost | Pénalité sur les feuilles, très répandu
+LightGBM | Fait pousser la meilleure feuille d'abord. Très rapide sur les gros volumes
+CatBoost | Traite les catégories lui-même, bon sans réglage
+HistGradientBoosting | Déjà dans scikit-learn, accepte les trous
+AdaBoost | L'ancêtre : il augmente le poids des lignes ratées
+@end
+Ils regroupent les valeurs en 255 paquets environ. Au lieu d'essayer des milliers de seuils, ils en essaient 255 : moins d'une seconde, contre une dizaine pour la version classique.
+Ici CatBoost gagne, avec 1,048 pour un minimum possible de 1. Sur un autre jeu, ce sera un autre. L'écart entre eux compte moins que l'écart avec des données propres.
+> L'arrêt anticipé utilise la validation. Ne donne pas ce score comme résultat final : il faut un examen à part.
+? Faut-il parallèlement baisser le pas et augmenter les arbres ? | Oui. Diviser le pas par deux demande environ deux fois plus d'arbres. L'arrêt anticipé s'en charge.
+? Pourquoi des arbres peu profonds ? | Chacun ne corrige qu'un peu. Une profondeur de $d$ permet de croiser $d$ colonnes : 4 à 6 suffisent presque toujours.
+# empiler | Assembler | Faire voter, ou apprendre à qui se fier
+lead: Six modèles, six avis. Comment en faire un seul, meilleur que tous ?
+but: Construire un empilement correct et savoir s'il en vaut la peine.
+prep: Le boosting.
+@code 19_empiler.py
+## Trois façons
+- **Voter** : ici 83,0 %, moins que le meilleur modèle seul (84,9 %). Deux mauvais élèves, la logistique et Bayes, tirent le vote vers le bas.
+- **Moyenner les probabilités** : même défaut, si certains sont trop sûrs d'eux.
+- **Empiler** : un petit modèle apprend **à qui faire confiance**. 86,0 %.
+@flow Six modèles::prédisent des lignes jamais vues | Leurs avis::deviennent six colonnes | Un modèle simple::apprend à les peser | Réponse
+Le détail qui change tout : les avis doivent venir de la **validation croisée**. Un modèle qui commente ses propres révisions paraît parfait, et le juge lui donne tout le poids.
+## Est-ce que ça vaut la peine ?
+On gagne 1,1 point, contre six modèles à entretenir, surveiller et expliquer. Pour un concours, oui. Pour un service, seulement si ce point rapporte plus qu'il ne coûte.
+Le gain vient de la **diversité** : empiler trois boostings presque identiques n'apporte rien.
+? Pourquoi un modèle final simple ? | Il ne reçoit que six colonnes très ressemblantes. Un modèle souple surapprendrait aussitôt.
+? Le vote est à 83 %. Une amélioration immédiate ? | Enlever la logistique et Bayes, ou leur donner un poids faible.
+# neurones | Les réseaux de neurones | Aller, erreur, retour
+lead: Un réseau est une chaîne de modèles linéaires, avec un pli entre chaque. Tout le reste est une façon d'apprendre plus vite.
+but: Écrire un réseau, choisir un optimiseur, freiner le surapprentissage.
+prep: Assembler. La dérivée d'une fonction composée.
+@flow Aller::entrée × poids, puis pli | Erreur::prédiction moins réponse | Retour::part de chaque poids | Correction::un petit pas
+@code 20_neurones.py
+## Le retour
+La sortie dépend de la couche 3, qui dépend de la 2, qui dépend de la 1. La règle de la chaîne remonte l'erreur couche par couche :
+= \delta^{(l)} = \left(\delta^{(l+1)}\,W^{(l+1)T}\right)\odot f'(z^{(l)}) \qquad \frac{\partial J}{\partial W^{(l)}} = h^{(l-1)T}\,\delta^{(l)}
+Ce sont les trois lignes « retour » du programme. PyTorch les calcule pour toi, mais il fait exactement cela.
+## Les optimiseurs
+@table Optimiseur | Idée | À retenir
+Descente simple | Un pas contre la pente | Pas de 0,002 : 87 % après 30 tours. Pas de 0,1 : 97 %
+Avec inertie | Une bille qui garde son élan | Le meilleur ici, de peu
+Adam | Un pas adapté à chaque poids | Bon par défaut, départ vers 0,001
+AdamW | Adam avec une pénalité bien séparée | Le choix courant pour les grands modèles
+@end
+**Le pas est le réglage numéro un.** Adam avec 0,2 reste à 19 % : il saute par-dessus toutes les vallées. Cherche-le par facteurs de trois, avant tout le reste.
+## Freiner
+Avec 150 images, la pénalité et l'abandon de neurones (dropout) ne gagnent que 0,6 point. L'arrêt anticipé, et surtout **plus de données** ou des images légèrement déplacées et tournées, rapportent davantage.
+## Quel réseau pour quoi ?
+@table Données | Architecture
+Tableau | Quelques couches denses, mais essaie d'abord un boosting
+Images | Convolutions (CNN), ou transformeur, **déjà entraînés**
+Séries courtes | GRU, LSTM, convolutions à une dimension
+Textes, longues suites | Transformeur
+Graphes, molécules, réseaux | Réseau sur graphe
+Compresser, détecter l'anormal | Auto-encodeur
+@end
+Avec peu d'images, on part d'un réseau entraîné sur des millions d'autres, et on ne réapprend que la fin : c'est l'**apprentissage par transfert**.
+? Sans pli (ReLU) entre les couches ? | Deux couches linéaires à la suite n'en font qu'une : $(xW_1)W_2 = x(W_1W_2)$. Le réseau ne plierait jamais.
+? L'erreur d'apprentissage devient « nan ». | Pas trop grand, entrées non standardisées, ou logarithme de zéro. Vérifie dans cet ordre.
+# doute | Dire son doute | À combien près ?
+lead: « 85 000 DH. » Entre 84 et 86, ou entre 50 et 120 ? Sans cette réponse, une prédiction ne sert pas à décider.
+but: Donner une fourchette fiable et des probabilités honnêtes.
+prep: Les réseaux de neurones.
+@code 21_doute.py
+## Le processus gaussien
+Il suppose que des points proches ont des réponses proches, et en tire une courbe **avec son incertitude**. Au milieu des mesures : ±0,15. Dans un trou : ±0,65. Au-delà : ±1,40, « je ne sais pas ». C'est l'outil idéal quand chaque mesure coûte cher : on mesure ensuite là où il doute le plus. Il devient lourd après quelques milliers de lignes.
+## La méthode conforme
+Elle s'ajoute à **n'importe quel** modèle :
+- garde de côté un paquet de calibration ;
+- mesure les erreurs du modèle dessus ;
+- prends l'erreur dépassée une fois sur dix : c'est ta marge.
+Les deux modèles de quantiles promettaient 90 % et n'en tiennent que 75,7 %. La méthode conforme en tient 88,4 %. Il manque un peu : la marge est mesurée sur un millier d'annonces, elle a donc sa propre incertitude. Et la garantie ne vaut que si demain ressemble au paquet de calibration.
+## Des probabilités honnêtes
+Bayes naïf se dit sûr à 99 % et n'a raison que 94 fois sur cent. La **calibration** corrige l'échelle : il annonce 96 %, il a raison 96 % du temps. On calibre toujours sur des lignes que le modèle n'a pas apprises.
+Tant que tu ne fais que classer, ce n'est pas utile. Dès que tu multiplies une probabilité par un coût, c'est obligatoire.
+? Une fourchette de ±60 % tient ses promesses. Bonne ? | Honnête, mais inutile. On veut la plus étroite parmi celles qui tiennent.
+? Le modèle répond « 51 % malade ». Que faire ? | Prévoir une troisième réponse : « à revoir par un humain », entre deux seuils.
+@part Sans réponses | Grouper et résumer.
+# groupes | Former des groupes | Cinq façons de voir un tas
+lead: Personne ne t'a dit combien il y a de groupes, ni lesquels. L'algorithme en trouvera toujours. La question est : existent-ils ?
+but: Choisir un algorithme de groupement et vérifier ses groupes.
+prep: L'échelle.
+@sim kmeans
+Avance étape par étape. Essaie plusieurs départs : certains finissent mal. C'est pour cela que `n_init=10` en essaie dix et garde le meilleur.
+@code 22_groupes.py
+@img groupes.webp | Cinq méthodes en colonnes, quatre formes en lignes. Sous chaque dessin, l'accord avec la vérité.
+## Lequel ?
+@table Méthode | Trouve bien | Il faut choisir
+K-Means | Des tas ronds de même taille | Leur nombre
+Mélange gaussien | Des ellipses, et une probabilité par groupe | Leur nombre
+Hiérarchique | Un arbre de regroupements, lisible | Où couper
+DBSCAN | Toutes les formes, et met les isolés à part | Une distance et un minimum
+HDBSCAN | Des densités différentes | Une taille minimale
+@end
+## Combien de groupes ?
+La **silhouette** compare la distance aux siens et la distance au groupe voisin : 0,84 pour trois, le maximum. Le **BIC** du mélange est le plus bas à trois aussi. Quand les deux sont d'accord avec le métier, on s'arrête.
+## Vérifier que c'est vrai
+- Relance sur une moitié des données : retrouves-tu les mêmes groupes ?
+- Décris chaque groupe en une phrase. Si tu n'y arrives pas, il n'existe sans doute pas.
+- Standardise d'abord : sinon le salaire décide seul.
+**Une autre question sans réponses** : « qui achète A achète aussi B ». Ce sont les règles d'association (Apriori), qui comptent des paires fréquentes, sans former de groupes.
+? K-Means trouve 4 groupes dans un nuage tout rond. Ils sont vrais ? | Non. Il coupe toujours en $k$ parts, même un brouillard. La silhouette serait basse.
+? Un robot doit isoler des objets dans un nuage de points laser, sans savoir combien. | DBSCAN : il n'exige pas le nombre, et ignore les points isolés.
+# reduire | Réduire et dessiner | 64 colonnes sur une feuille
+lead: Impossible de regarder 64 dimensions. On cherche l'ombre la plus fidèle, sans oublier que c'est une ombre.
+but: Utiliser ACP, t-SNE et UMAP sans leur faire dire n'importe quoi.
+prep: Former des groupes.
+@code 23_reduire.py
+@img cartes.webp | Les mêmes 1 797 chiffres manuscrits, vus par trois méthodes. Chaque couleur est un chiffre.
+## L'ACP
+Elle cherche les directions où les données varient le plus, et projette dessus. Vingt axes gardent 89 % de l'information, et cinq voisins y font 95,9 %, presque autant qu'avec les 64 pixels. Usages : accélérer, enlever du bruit, éviter la malédiction des dimensions.
+Limites : elle est linéaire, elle exige une mise à l'échelle, et « varie beaucoup » ne veut pas dire « utile pour prédire ».
+## t-SNE et UMAP
+Ils gardent les **voisinages** plutôt que les distances. Le dessin est superbe : 97,6 % des chiffres sont bien rangés sur deux dimensions. Mais :
+- la **taille** d'un îlot ne veut rien dire ;
+- la **distance** entre deux îlots non plus ;
+- et sur du bruit pur, t-SNE dessine quand même des paquets : netteté 0,32, alors que les données sont à 0,02.
+> Sers-t'en pour avoir des idées, jamais pour prouver un groupe. Change le réglage de voisinage : ce qui disparaît n'existait pas.
+## Les autres
+@table Méthode | Pour
+NMF | Des parts qui s'ajoutent : images, sujets de textes
+SVD tronquée | Les textes, avec beaucoup de zéros
+Auto-encodeur | Une réduction courbe, avec beaucoup de données
+LDA | Séparer des classes connues
+@end
+? Combien d'axes garder ? | Assez pour 90 à 95 % de l'information, ou mieux : le nombre qui donne le meilleur score final en validation.
+? Peut-on faire l'ACP avant de séparer ? | Non : elle apprend des directions. À l'intérieur du pipeline.
+@part Juger et servir | Du score à la décision.
+# evaluer | Évaluer | La bonne mesure, et son incertitude
+lead: « 98 % ! » De quoi, sur quoi, et à combien près ? Trois questions qui font tomber la moitié des annonces.
+but: Choisir une mesure, comparer honnêtement, lire une courbe d'apprentissage.
+prep: Les algorithmes.
+@code 24_evaluer.py
+## Quelle mesure ?
+@table Question | Mesure
+Combien de malades trouvés ? | Rappel
+Mes alertes sont-elles justes ? | Précision
+Un compromis des deux | F1, ou F2 si rater est plus grave
+Classe rare, sans seuil choisi | Précision moyenne (AP)
+Mes probabilités sont-elles justes ? | Perte logarithmique, Brier
+Prix, chaque dirham compte autant | Erreur moyenne absolue (MAE)
+Prix, les grosses erreurs sont graves | Erreur quadratique (RMSE)
+Part expliquée | $R^2$ : 1 parfait, 0 la moyenne, **négatif** pire que la moyenne
+Le vrai but | Le coût, en dirhams
+@end
+Regarde les quatre prix : une seule grosse erreur fait passer la quadratique de presque rien à 25,1, quand la moyenne absolue reste à 14,2. Ni l'une ni l'autre n'a raison : elles répondent à deux questions.
+Le modèle rate **8 tumeurs malignes** sur 212. L'exactitude de 98,1 % le cache ; le rappel de 0,962 le dit.
+## Égalité, ou vrai progrès ?
+La logistique et le SVM diffèrent de 0,0002, et cet écart varie de 0,0028 d'un découpage à l'autre. C'est une **égalité** : prends le plus simple. Pour une proportion $p$ mesurée sur $n$ exemples :
+= \text{marge} \approx 2\sqrt{\frac{p(1-p)}{n}}
+Avec 90 % sur 100 exemples, la vérité est entre 84 et 96. Sur 10 000, entre 89,4 et 90,6.
+## La courbe d'apprentissage
+- **L'arbre court** : 48 % appris, 46 % à l'examen. Les deux se rejoignent, bas. Plus de données ne servira à **rien** : il faut un modèle plus souple.
+- **Le SVM** : 100 % et 81 %, puis 100 % et 99 %. L'écart se ferme. Plus de données **aide**.
+Cinq minutes pour tracer cette courbe peuvent éviter un mois de collecte inutile.
+? Deux modèles à 91 % et 92 % sur 200 exemples. Lequel ? | On ne sait pas : la marge est de 4 points. On prend le plus simple, ou on collecte.
+? Score d'examen meilleur que le score d'apprentissage ? | Possible par chance ou si l'apprentissage est rendu plus dur (abandon de neurones). Vérifie d'abord que l'examen n'est pas plus facile, ou en partie copié.
+# regler | Régler | Chercher les bons réglages
+lead: Cinq réglages, dix valeurs chacun : cent mille essais. Tu en as quarante. Lesquels ?
+but: Chercher intelligemment et ne pas s'épuiser pour rien.
+prep: Évaluer.
+@code 25_regler.py
+## Trois stratégies
+- **La grille** essaie tout ce que tu as écrit. Le nombre explose avec les réglages.
+- **Le hasard** couvre mieux : quarante essais donnent quarante valeurs différentes du réglage qui compte, là où la grille en donne cinq.
+- **La recherche guidée** (Optuna) regarde les essais passés et tente près des meilleurs.
+Lis honnêtement : les trois gagnent environ 0,12 à 0,15 sur le réglage d'origine, et entre elles l'écart est mince. La grille finit même devant à l'examen, par chance ou parce que nous l'avions bien placée. **Le gain vient du fait de chercher, pas de l'outil.**
+## Un seul réglage compte
+Le pas porte 55 % de l'effet, et le nombre minimal d'exemples 6 %. Commence toujours par celui-là.
+@table Modèle | À régler d'abord
+Ridge, Lasso, logistique | La force de la pénalité, par puissances de dix
+Voisins | $k$
+SVM | C et gamma, ensemble
+Forêt | Taille minimale des feuilles, colonnes par question
+Boosting | Pas, avec arrêt anticipé, puis profondeur ou feuilles
+Réseau | Pas, puis taille, puis pénalité
+@end
+## L'optimisme du gagnant
+Le meilleur de 40 essais est un peu bon, et un peu chanceux. Ne donne jamais ce score comme résultat. On utilise l'examen, ou une **validation croisée imbriquée** : une boucle pour régler, une autre autour pour noter.
+> Avant de régler une journée, fais trois fois plus simple : regarde les vingt pires erreurs. Une colonne oubliée rapporte plus que mille essais.
+? Pourquoi chercher le pas entre 0,01 et 0,3 sur une échelle logarithmique ? | De 0,01 à 0,02 l'effet double, comme de 0,1 à 0,2. Une échelle ordinaire passerait presque tous ses essais au-dessus de 0,1.
+? Le meilleur réglage est au bord de l'intervalle. | Élargis l'intervalle : le vrai meilleur est peut-être dehors.
+# comprendre | Comprendre le modèle | Ouvrir la boîte
+lead: Le vendeur demande : « pourquoi 84 000 ? » Répondre « parce que l'ordinateur » ne suffit pas.
+but: Mesurer ce qui compte, dans quel sens, et pour un cas précis.
+prep: Régler.
+@code 26_comprendre.py
+## Trois questions, trois outils
+- **Qu'est-ce qui compte ?** On mélange une colonne à l'examen et on regarde l'erreur grandir. Sans l'âge, 42,7 points de plus.
+- **Dans quel sens ?** On fait varier l'âge seul et on moyenne : 182 000 à un an, 33 000 à quinze.
+- **Pour cette voiture ?** Les valeurs de Shapley partagent l'écart au prix moyen entre les colonnes. Elle vient de 90 828, la marque la multiplie par 0,86, l'âge par 1,10… jusqu'à 83 895.
+Le modèle travaille sur le logarithme du prix : ses parts s'ajoutent en logarithme, donc se **multiplient** en dirhams.
+## Les pièges
+- L'importance « native » d'une forêt donne 37 % à un **numéro de dossier tiré au hasard**. Elle compte les coupes, et une colonne aux mille valeurs offre mille coupes. Préfère le mélange, sur l'examen.
+- Deux colonnes liées se partagent l'importance. `km` semble faible, car `age` dit presque la même chose.
+- **Ce n'est pas une cause.** Le modèle dit ce qu'il utilise, pas ce qui arriverait si on changeait la colonne. Repeindre la voiture ne prouve rien.
+## S'en servir pour corriger
+C'est le meilleur détecteur de fuite : si la colonne la plus importante t'étonne, arrête tout et cherche pourquoi.
+? Le prénom du client ressort en troisième position. | Signal d'alarme. Il sert sans doute de remplaçant à une origine ou à un genre. On l'enlève, et on vérifie que les erreurs sont égales entre groupes.
+? Peut-on conclure que changer de boîte de vitesses ajoute 7 % au prix ? | Non. Les voitures automatiques diffèrent aussi par ailleurs. Il faudrait une expérience ou une analyse causale.
+# servir | Servir et surveiller | Le monde continue de bouger
+lead: Le jour de la mise en service, le modèle est au sommet. Après, il ne peut que vieillir. À toi de le voir avant les clients.
+but: Enregistrer, contrôler les entrées, détecter la dérive.
+prep: Comprendre le modèle.
+@code 27_servir.py
+## Lire les huit mois
+- **Mois 4 et 5** : les prix montent. Les voitures sont les mêmes, donc le PSI ne voit **rien**. Seule l'erreur grimpe, doucement. C'est une dérive de la **relation**.
+- **Mois 6** : arrivent des voitures plus vieilles. Le PSI sonne tout de suite, avant l'alerte sur l'erreur. C'est une dérive des **entrées**.
+Il faut surveiller les deux. Les entrées se voient le jour même ; l'erreur demande la vraie réponse, qui arrive parfois des semaines plus tard.
+= PSI = \sum_i (q_i-p_i)\,\ln\frac{q_i}{p_i}
+$p$ est la part de chaque tranche à l'apprentissage, $q$ sa part aujourd'hui.
+## Ce qu'on enregistre avec le modèle
+- le pipeline **entier**, pas le modèle seul ;
+- la version, la date, les colonnes attendues ;
+- l'erreur attendue, pour savoir quand s'inquiéter ;
+- les versions des bibliothèques : un fichier `joblib` peut ne plus s'ouvrir avec une autre version de scikit-learn.
+> N'ouvre jamais un fichier `joblib` ou `pickle` venu d'un inconnu : il peut exécuter du code.
+## Mettre à jour sans danger
+@flow En silence::le nouveau prédit, l'ancien décide | Comparer::sur les mêmes cas | Petite part::5 % du trafic | Tout | Retour possible::en une minute
+Réapprends quand une alerte sonne, ou à date fixe si le monde change régulièrement. Et garde un petit échantillon étiqueté à la main chaque mois : sans vraies réponses, tu voles sans instruments.
+? Le modèle décide qui reçoit une visite. On n'observe que les visités. Danger ? | Oui. Les nouvelles données ne montrent que ses propres choix. On visite aussi quelques cas au hasard.
+? PSI de 0,02 et plaintes des clients. | Les entrées n'ont pas bougé, mais la relation peut-être : prix, règles, habitudes. Mesure l'erreur sur des cas récents.
+@part Projets | Trois réalisations complètes.
+# projet1 | Projet 1 : le prix juste | Du fichier sale à une fourchette
+lead: Tu reçois le fichier. Tu rends un prix, une fourchette, et le journal de tout ce que tu as changé.
+but: Enchaîner nettoyage, contrôles, choix et examen, sans tricher.
+prep: Toutes les leçons jusqu'à « Servir ».
+@code projet1_prix.py
+@img prix.webp | À gauche, le fichier reçu. À droite, l'examen : chaque point est une annonce jamais vue.
+## Ce qu'il faut remarquer
+- **Le journal** : on sait combien de lignes chaque étape enlève. 6 440 deviennent 5 894, et chacune des 546 absentes a une raison.
+- **Les contrôles** sont des `assert`. Si demain un fichier contient une septième ville, le programme s'arrête au lieu de mentir.
+- **La référence bête** fait 56,2 %. Sans elle, « 9 % » ne voudrait rien dire.
+- **Ridge gagne** contre le boosting. Le logarithme du prix est presque une somme : le modèle simple a la bonne forme.
+- **L'examen est ouvert une fois**, sur les mois suivants : 9,2 %. Un peu plus que les 8,8 % de la validation, ce qui est normal.
+- La fourchette de ±20 % tient 88 fois sur 100. Elle est mesurée sur l'apprentissage, donc un peu optimiste : la méthode conforme ferait mieux.
+## À toi
+- Ajoute les fourchettes conformes, avec 20 % des lignes gardées pour calibrer.
+- Donne une fourchette plus large quand le kilométrage manque.
+- Remplace le fichier par de **vraies** annonces, avec l'accord du site. Combien d'heures de nettoyage ?
+? L'erreur médiane est de 7,1 % et la moyenne de 9,2 %. Pourquoi cet écart ? | Quelques estimations très fausses tirent la moyenne vers le haut. Il faut aller les lire une par une.
+? Pourquoi couper par date plutôt qu'au hasard ? | En service, le modèle estimera les annonces de demain. L'examen doit ressembler à cela.
+# projet2 | Projet 2 : le tournoi | Quinze algorithmes, mêmes règles
+lead: On lit partout « tel algorithme est le meilleur ». Vérifions.
+but: Organiser une comparaison juste et en tirer une conclusion honnête.
+prep: La carte des algorithmes, évaluer.
+@code projet2_tournoi.py
+@img tournoi.webp | Exactitude de chaque algorithme sur chaque jeu. En gras, le vainqueur de la colonne.
+## Ce que dit le tournoi
+- **Quatre vainqueurs** pour cinq jeux. L'analyse discriminante, vieille de près d'un siècle, gagne sur les vins et finit onzième au général.
+- Le SVM gaussien a le meilleur rang moyen. Sur ces **petits** jeux aux mesures propres, il est chez lui.
+- Sur « complexe », les modèles linéaires s'effondrent à 61 %. Sur « tumeurs », ils égalent les meilleurs. **La forme des données décide.**
+- Le découpage seul fait varier le score de ±1,8 point. Entre 97,5 et 97,7, il n'y a pas de vainqueur.
+## Ses limites, à écrire à côté
+- Cinq jeux, tous petits, tous sans trous ni catégories. Sur de grands tableaux mêlés, le boosting reprend souvent la tête.
+- Réglages presque d'origine : un tournoi réglé donnerait un autre ordre.
+- L'exactitude ne dit ni le temps de réponse, ni la lisibilité.
+## À toi
+- Ajoute ton propre jeu de données : une ligne dans `J`.
+- Règle chaque algorithme avec vingt essais, puis recommence. Qui progresse le plus ?
+- Ajoute une colonne « temps pour mille réponses ».
+? Pourquoi un pipeline avec mise à l'échelle pour certains seulement ? | Sans elle, les voisins et le SVM perdraient injustement. Les arbres n'en ont pas besoin. Une comparaison juste donne à chacun sa préparation.
+? Un article teste sa méthode réglée pendant un mois contre des rivales non réglées. | La comparaison ne vaut rien. À budget de réglage égal, le résultat peut s'inverser.
+# projet3 | Projet 3 : la pompe malade | Trois jours avant la panne
+lead: Cent vingt pompes, un capteur sale, une panne qui coûte 20 000 DH. Préviens l'équipe à temps, sans crier au loup.
+but: Traiter une série de mesures, sans fuite, jusqu'à la décision en dirhams.
+prep: Séparer, créer des colonnes, classes rares.
+@flow Capteur::pics, trous, zéros | Nettoyer::avec le passé seul | Historique::écart, pente, agitation | Modèle::validé par pompe | Seuil::au moindre coût | Alerte
+@code projet3_pannes.py
+@img pannes.webp | Une pompe de l'examen. Le risque monte dans les derniers jours.
+## Trois décisions qui font la différence
+- **`ffill`, pas d'interpolation.** Relier hier à demain utiliserait demain. Le programme ne répète que la dernière mesure connue, trois jours au plus.
+- **`GroupKFold`.** Deux journées de la même pompe se ressemblent : la pompe entière va d'un seul côté.
+- **Comparer la pompe à elle-même.** Une vibration de 2,6 est normale pour l'une, alarmante pour l'autre. L'écart à sa propre médiane passée fait passer la précision moyenne de 0,32 à 0,56, et à 0,61 avec la logistique.
+Encore une fois, **les colonnes ont compté plus que l'algorithme**. Et la logistique bat le boosting : seulement 2 % de journées positives, peu de pompes en panne, le modèle simple surapprend moins.
+## Le résultat
+26 pannes annoncées sur 30, en moyenne 3,3 jours avant, avec 58 visites inutiles. Coût : 126 400 DH, contre 600 000 sans modèle. Le programme passe l'examen avec le boosting, alors que la validation désignait la logistique : corrige-le, c'est le premier exercice.
+> Les pompes sont **simulées**, avec une usure régulière avant la panne. Une vraie pompe peut casser sans prévenir. Attends-toi à moins bien, et commence en silence, à côté de l'équipe.
+## À toi
+- Remplace le boosting par la logistique, choisis de nouveau le seuil sur les 80 pompes, puis compare le coût.
+- Une panne ratée coûte 5 000 au lieu de 20 000. Que devient le seuil ?
+- Prévois combien de jours il reste, au lieu de « bientôt, oui ou non ».
+? Pourquoi `shift(3)` dans l'écart à la médiane ? | Pour que les tout derniers jours, peut-être déjà malades, ne fassent pas partie de la référence.
+? Pourquoi ne pas mesurer l'exactitude ? | 2 % de positifs : ne jamais alerter donnerait 98 %, et 600 000 DH de pannes.
+@part Bilan | Vérifier et retenir.
+# examen | Examen corrigé | Douze questions
+lead: Une heure, sans le cours. Écris chaque réponse avant de l'ouvrir.
+but: Savoir ce que tu sais.
+prep: Tout le cours.
+? 1. Donne l'ordre : encoder, séparer, corriger les types, régler, supprimer les doublons, ouvrir l'examen. | Types, doublons, séparer, encoder, régler, ouvrir l'examen. Les deux premiers n'apprennent rien des réponses.
+? 2. Prix (milliers) : 60, 62, 58, 61, 59, 600. Médiane, MAD, note robuste de 600 ? | Médiane 60,5. Écarts : 0,5 ; 1,5 ; 2,5 ; 0,5 ; 1,5 ; 539,5, donc MAD 1,5. Note : $539{,}5/(1{,}4826\times1{,}5) = 243$. Repéré.
+? 3. Les personnes âgées répondent moins à la question « poids ». Sorte d'absence, et remplissage ? | Liée à une colonne connue, l'âge. Imputation itérative ou par voisins utilisant l'âge, plus une colonne « était manquant ».
+? 4. Un score de 99 % sur des enregistrements de 12 machines, lignes mélangées. Que fais-tu ? | Recommencer avec `GroupKFold` par machine. Le modèle reconnaît sans doute les machines.
+? 5. Une visite coûte 300 DH, une panne ratée 12 000. Quel seuil ? | $300/12\,300 = 0{,}024$, si les probabilités sont calibrées.
+? 6. Sur 1 000 pièces, 40 défauts. Le modèle signale 60 pièces, dont 30 vrais défauts. Rappel, précision, exactitude ? | Rappel $30/40 = 75\ \%$. Précision $30/60 = 50\ \%$. Erreurs : 10 ratés et 30 fausses alertes, donc exactitude 96 %, comme en ne signalant rien.
+? 7. Pourquoi Ridge partage-t-il entre deux colonnes jumelles ? | Pour une même somme, $\sum w^2$ est minimal quand les deux sont égaux : $1{,}5^2+1{,}5^2 = 4{,}5$ contre $3^2 = 9$.
+? 8. Forêt : la ressemblance entre arbres est de 0,2, la variance d'un arbre de 1. Variance avec 100 arbres, puis avec une infinité ? | $0{,}2+0{,}8/100 = 0{,}208$, puis 0,2. Au-delà de 100, on ne gagne presque plus rien.
+? 9. Boosting : l'erreur apprise baisse, celle de validation remonte depuis l'arbre 180. | Garder 180 arbres (arrêt anticipé). Puis essayer un pas plus petit et des arbres moins profonds.
+? 10. Apprentissage 71 %, validation 70 %, il faut 85 %. Collecter plus ? | Non. Les deux sont bas et se touchent : trop raide. Modèle plus souple ou meilleures colonnes.
+? 11. Un îlot éloigné sur une carte t-SNE. Un groupe à part ? | Pas une preuve. Les distances entre îlots ne veulent rien dire. Vérifier dans les données d'origine, par silhouette et en changeant le réglage.
+? 12. En service, le PSI est calme et l'erreur double. Explication, et action ? | La relation a changé, pas les entrées. Étiqueter des cas récents, réapprendre, comparer en silence avant de remplacer.
+> **10 sur 12 ou plus** : passe à tes propres données. **7 à 9** : relis les leçons ratées et refais leurs programmes. **Moins** : reprends « Séparer » et « Évaluer », tout le reste en dépend.
+# memo | Mémo | L'essentiel sur une page
+lead: À garder ouvert pendant que tu travailles.
+but: Retrouver une réponse en dix secondes.
+prep: Rien.
+## La liste de contrôle
+- Question, décision, coût d'une erreur, méthode bête.
+- Fichier d'origine intact. Portrait, vingt lignes lues.
+- Types et unités, puis doublons, puis valeurs impossibles.
+- Séparer : groupe ? temps ? classe rare ?
+- Pipeline : remplir, mettre à l'échelle, encoder.
+- Linéaire, forêt, boosting. Même découpage pour tous.
+- Lire les vingt pires erreurs. Créer une colonne. Recommencer.
+- Régler, choisir le seuil par le coût.
+- Examen, une fois. Marge d'erreur écrite.
+- Expliquer, enregistrer, surveiller.
+## Qui a besoin de quoi ?
+@table Modèle | Échelle | Accepte les trous | Peu de données
+Linéaire pénalisé | Oui | Non | Oui
+Voisins | Oui | Non | Oui
+Bayes naïf | Non | Non | Oui
+SVM | Oui | Non | Oui
+Arbre, forêt | Non | Oui, versions récentes de scikit-learn | Moyen
+Boosting par histogrammes | Non | Oui | Moyen
+Réseau de neurones | Oui | Non | Non, sauf transfert
+@end
+## Formules
+@table Sujet | Formule
+Note robuste | $(x-\text{méd})/(1{,}4826\,MAD)$
+Standardiser | $(x-\mu)/\sigma$
+Seuil idéal | $c_{FP}/(c_{FP}+c_{FN})$
+Précision, rappel | $VP/(VP+FP)$, $VP/(VP+FN)$
+Marge d'une proportion | $2\sqrt{p(1-p)/n}$
+Variance d'une forêt | $\rho\sigma^2+(1-\rho)\sigma^2/B$
+Dérive (PSI) | $\sum(q-p)\ln(q/p)$
+@end
+## Les symptômes
+@table Tu vois | Cherche
+Score trop beau | Une fuite : groupe, temps, colonne du futur
+Bon en validation, mauvais en service | Données différentes, ou préparation refaite autrement
+Appris haut, validation basse | Surapprentissage : freiner, plus de données
+Les deux bas | Modèle trop raide, colonnes manquantes
+Très variable d'un paquet à l'autre | Trop peu de lignes, ou un groupe particulier
+Le réseau ne bouge pas | Pas d'apprentissage, échelle des entrées
+@end
+## Les mots en anglais
+@table Français | Anglais
+Valeur manquante, aberrante | missing value, outlier
+Fuite | data leakage
+Encodage, une colonne par mot | encoding, one-hot
+Validation croisée | cross-validation
+Voisins, forêt, empilement | nearest neighbours, random forest, stacking
+Pas d'apprentissage | learning rate
+Arrêt anticipé | early stopping
+Abandon de neurones | dropout
+Dérive | drift
+@end
